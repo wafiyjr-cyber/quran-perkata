@@ -109,7 +109,7 @@ function fit(t) {
       const w = nat(it, fs) + extra;
       it.el.style.width = w + 'px';
       if (it.x) continue;
-      it.m.style.fontSize = Math.max(MINM, Math.min(bm, (w - 2) / it.t)) + 'px';
+      it.m.style.fontSize = Math.max(MINM, Math.min(bm, (w - 2 * PAD * fs - 1.5) / it.t)) + 'px';
     }
     d.l.classList.toggle('short', short);
   }
@@ -284,7 +284,7 @@ function showSurahs() {
 
 // ---------- offline: save every page on this device ----------
 const CACHE = 'qpk-v1', OFF_KEY = 'qpk-offline-v1', OFF_SIZE = '4.8 MB';
-const FILES = ['./', 'index.html', 'style.css?v=6', 'app.js?v=6', 'manifest.webmanifest', 'data/meta.json',
+const FILES = ['./', 'index.html', 'style.css?v=7', 'app.js?v=7', 'manifest.webmanifest', 'data/meta.json',
   ...Array.from({ length: 30 }, (_, i) => 'data/juz' + String(i + 1).padStart(2, '0') + '.json'),
   'fonts/UthmanicHafs-v-3.0.ttf', 'fonts/roboto-condensed-latin-400-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
