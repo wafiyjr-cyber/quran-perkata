@@ -66,7 +66,7 @@ function setCur(p) {
 
 // Keep every mushaf line on one row, and every Malay meaning on one line under its word.
 // One Arabic size per page, set by the Arabic alone. Each word gets an equal share of the spare width, and its Malay shrinks (to a floor) to fit that share.
-const MAXFS = 34, MINFS = 10, PAD = .04, MINM = 4.5;
+const MAXFS = 34, MINFS = 8, PAD = .04, MINM = 4.5;
 const baseM = fs => Math.min(11, Math.max(7, fs * .36));
 function fit(t) {
   if (!t || !t.isConnected) return;
@@ -304,7 +304,7 @@ function showSurahs() {
 
 // ---------- offline: save every page on this device ----------
 const CACHE = 'qpk-v1', OFF_KEY = 'qpk-offline-v1', OFF_SIZE = '4.8 MB';
-const FILES = ['./', 'index.html', 'style.css?v=9', 'app.js?v=9', 'manifest.webmanifest', 'data/meta.json',
+const FILES = ['./', 'index.html', 'style.css?v=10', 'app.js?v=10', 'manifest.webmanifest', 'data/meta.json',
   ...Array.from({ length: 30 }, (_, i) => 'data/juz' + String(i + 1).padStart(2, '0') + '.json'),
   'fonts/UthmanicHafs-v-3.0.ttf', 'fonts/roboto-condensed-latin-400-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
