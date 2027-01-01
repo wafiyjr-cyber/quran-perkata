@@ -100,3 +100,5 @@ body.margin.immersive .page{max-width:760px}
 .seg button+button{border-inline-start:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper);font-weight:600}
 .opts .sub{margin:6px 0 0;font-size:13px}
+.text.measure .w{grid-template-columns:auto}
+.text.measure .w .m{max-width:none;overflow:visible}

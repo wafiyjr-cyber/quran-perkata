@@ -72,7 +72,7 @@ function fit(t) {
   if (!t || !t.isConnected) return;
   const AV = t.clientWidth; if (!AV) return;
   const lines = [...t.querySelectorAll('.ln')];
-  t.classList.remove('wrap');
+  t.classList.remove('wrap'); t.classList.add('measure');
   t.style.setProperty('--fs', MAXFS + 'px');
   const data = lines.map(l => {
     const items = [];
@@ -89,6 +89,7 @@ function fit(t) {
     }
     return { l, items };
   });
+  t.classList.remove('measure');
   // Arabic alone sets the size and the spacing; the Malay fits inside each word's share of the line.
   const nat = (it, fs) => it.x ? it.per * fs + it.fixed : it.a * fs + 2 * PAD * fs;
   const lineW = (d, fs) => d.items.reduce((s, it) => s + nat(it, fs), 0);
@@ -282,7 +283,7 @@ function showSurahs() {
 
 // ---------- offline: save every page on this device ----------
 const CACHE = 'qpk-v1', OFF_KEY = 'qpk-offline-v1', OFF_SIZE = '4.8 MB';
-const FILES = ['./', 'index.html', 'style.css?v=4', 'app.js?v=4', 'manifest.webmanifest', 'data/meta.json',
+const FILES = ['./', 'index.html', 'style.css?v=5', 'app.js?v=5', 'manifest.webmanifest', 'data/meta.json',
   ...Array.from({ length: 30 }, (_, i) => 'data/juz' + String(i + 1).padStart(2, '0') + '.json'),
   'fonts/UthmanicHafs-v-3.0.ttf', 'fonts/roboto-condensed-latin-400-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
