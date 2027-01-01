@@ -68,6 +68,8 @@ function setCur(p) {
 // One Arabic size per page, set by the Arabic alone. Each word gets an equal share of the spare width, and its Malay shrinks (to a floor) to fit that share.
 const MAXFS = 34, MINFS = 8, PAD = .04, MINM = 4.5;
 const baseM = fs => Math.min(11, Math.max(7, fs * .36));
+// Sized so that about 999 in 1000 meanings fit at this text width (measured over all 604 pages).
+const malaySize = av => Math.min(7, Math.max(MINM, av / 90));
 function fit(t) {
   if (!t || !t.isConnected) return;
   const AV = t.clientWidth; if (!AV) return;
@@ -111,7 +113,6 @@ function fit(t) {
         const w = nat(it, fs) + extra;
         it.el.style.width = w + 'px';
         if (it.x) continue;
-        it.m.style.fontSize = Math.max(MINM, Math.min(bm(), (w - 2 * PAD * fs - 1.5) / it.t)) + 'px';
       }
       d.l.classList.toggle('short', short);
     }
@@ -125,13 +126,10 @@ function fit(t) {
     if (worst <= AV + .5 || fs <= MINFS) break;
     fs = Math.max(MINFS, fs * (AV / worst) * .99);
   }
-  // Text does not scale exactly with font size, so shrink any meaning that still spills over.
-  for (let pass = 0; pass < 2; pass++) {
-    const fix = [];
-    for (const d of data) for (const it of d.items) if (!it.x && it.m.scrollWidth > it.m.clientWidth + .5) fix.push([it.m, it.m.clientWidth / it.m.scrollWidth]);
-    if (!fix.length) break;
-    for (const [m, r] of fix) { const f = parseFloat(m.style.fontSize); if (f > MINM) m.style.fontSize = Math.max(MINM, f * r * .97) + 'px'; }
-  }
+  // One Malay size for the whole screen (Wafi's choice): the same on every word and every page.
+  // A meaning that doesn't fit its word ends in "…"; a long press shows it in full.
+  const ms = malaySize(AV) + 'px';
+  for (const d of data) for (const it of d.items) if (!it.x) it.m.style.fontSize = ms;
 }
 // Re-fit every page on screen, keeping the page at the top of the view where it was.
 function fitAll() {
@@ -304,7 +302,7 @@ function showSurahs() {
 
 // ---------- offline: save every page on this device ----------
 const CACHE = 'qpk-v1', OFF_KEY = 'qpk-offline-v1', OFF_SIZE = '4.8 MB';
-const FILES = ['./', 'index.html', 'style.css?v=10', 'app.js?v=10', 'manifest.webmanifest', 'data/meta.json',
+const FILES = ['./', 'index.html', 'style.css?v=11', 'app.js?v=11', 'manifest.webmanifest', 'data/meta.json',
   ...Array.from({ length: 30 }, (_, i) => 'data/juz' + String(i + 1).padStart(2, '0') + '.json'),
   'fonts/UthmanicHafs-v-3.0.ttf', 'fonts/roboto-condensed-latin-400-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
