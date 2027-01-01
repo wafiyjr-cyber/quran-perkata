@@ -57,8 +57,8 @@ function render(p, rows) {
 }
 
 // Keep every mushaf line on one row, and every Malay meaning on one line under its word.
-// One Arabic size per page; a meaning shrinks to fit its word, and only widens the word when it would go below a floor.
-const MAXFS = 34, MINFS = 14, PAD = .04;
+// One Arabic size per page, set by the Arabic alone. Each word gets an equal share of the spare width, and its Malay shrinks (to a floor) to fit that share.
+const MAXFS = 34, MINFS = 14, PAD = .04, MINM = 4.5;
 const baseM = fs => Math.min(11, Math.max(7, fs * .36));
 function fit() {
   const t = $('text'); if (!t || $('page').hidden) return;
@@ -74,39 +74,35 @@ function fit() {
         c.style.width = ''; m.style.fontSize = '10px';
         items.push({ el: c, m, a: a.getBoundingClientRect().width / MAXFS, t: Math.max(1, m.getBoundingClientRect().width) / 10 });
       } else {
+        c.style.width = '';
         const w = c.getBoundingClientRect().width, fixed = c.classList.contains('sajdah');
-        items.push({ x: true, per: fixed ? 0 : w / MAXFS, fixed: fixed ? w + 4 : 0 });
+        items.push({ x: true, el: c, per: fixed ? 0 : w / MAXFS, fixed: fixed ? w + 4 : 0 });
       }
     }
     return { l, items };
   });
-  const box = (it, fs, minm) => Math.max(it.a * fs + 2 * PAD * fs, it.t * Math.min(minm, baseM(fs)) + 2);
-  const lineW = (d, fs, minm) => d.items.reduce((s, it) => s + (it.x ? it.per * fs + it.fixed : box(it, fs, minm)), 0);
-  const solve = minm => {
-    let fs = MAXFS, need = 0;
-    for (let i = 0; i < 10; i++) {
-      need = 0; for (const d of data) need = Math.max(need, lineW(d, fs, minm));
-      if (need <= AV + .5) break;
-      fs = Math.max(MINFS, fs * AV / need);
-    }
-    return [fs, need];
-  };
-  const thr = Math.max(16, .85 * solve(0)[0]);
-  let fs = MAXFS, need = 0, minm = 0;
-  for (minm of [11, 10, 9, 8, 7.5, 7, 6.5, 6, 5.5, 5, 4.5]) { [fs, need] = solve(minm); if (fs >= thr - .01 && need <= AV + .5) break; }
+  // Arabic alone sets the size and the spacing; the Malay fits inside each word's share of the line.
+  const nat = (it, fs) => it.x ? it.per * fs + it.fixed : it.a * fs + 2 * PAD * fs;
+  const lineW = (d, fs) => d.items.reduce((s, it) => s + nat(it, fs), 0);
+  let fs = MAXFS;
+  for (let i = 0; i < 10; i++) {
+    let need = 0; for (const d of data) need = Math.max(need, lineW(d, fs));
+    if (need <= AV + .5) break;
+    fs = Math.max(MINFS, fs * AV / need);
+  }
   t.style.setProperty('--fs', fs + 'px');
-  const bm = baseM(fs); let over = false;
+  const bm = baseM(fs), opening = t.classList.contains('opening'); let over = false;
   for (const d of data) {
-    let s = 0;
+    const n = lineW(d, fs), short = n < AV * .72 || opening;
+    if (n > AV + .5) over = true;
+    const extra = short ? fs * .3 : Math.max(0, (AV - n) / d.items.length);
     for (const it of d.items) {
-      if (it.x) { s += it.per * fs + it.fixed; continue; }
-      const b = box(it, fs, minm);
-      it.el.style.width = b + 'px';
-      it.m.style.fontSize = Math.min(bm, (b - 2) / it.t) + 'px';
-      s += b;
+      const w = nat(it, fs) + extra;
+      it.el.style.width = w + 'px';
+      if (it.x) continue;
+      it.m.style.fontSize = Math.max(MINM, Math.min(bm, (w - 2) / it.t)) + 'px';
     }
-    if (s > AV + .5) over = true;
-    d.l.classList.toggle('short', s < AV * .72 || t.classList.contains('opening') || d.l.classList.contains('bism'));
+    d.l.classList.toggle('short', short);
   }
   t.classList.toggle('wrap', over);
 }
@@ -183,7 +179,53 @@ function showBookmarks() {
   openPanel('Tanda', h);
 }
 function showSurahs() {
-  openPanel('Surah', '<ul>' + meta.chapters.map(c => '<li><button class="go" data-p="' + c.page + '" data-k="' + c.id + ':1"><span>' + c.id + '. ' + esc(c.name) + ' <span class="sub">' + esc(c.ms) + '</span></span><span class="ar">' + esc(c.ar) + '</span></button></li>').join('') + '</ul>');
+  openPanel('Surah', offlineHtml() + '<ul>' + meta.chapters.map(c => '<li><button class="go" data-p="' + c.page + '" data-k="' + c.id + ':1"><span>' + c.id + '. ' + esc(c.name) + ' <span class="sub">' + esc(c.ms) + '</span></span><span class="ar">' + esc(c.ar) + '</span></button></li>').join('') + '</ul>');
+  checkOffline();
+}
+
+// ---------- offline: save every page on this device ----------
+const CACHE = 'qpk-v1', OFF_KEY = 'qpk-offline-v1', OFF_SIZE = '4.8 MB';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'data/meta.json',
+  ...Array.from({ length: 30 }, (_, i) => 'data/juz' + String(i + 1).padStart(2, '0') + '.json'),
+  'fonts/UthmanicHafs-v-3.0.ttf', 'fonts/roboto-condensed-latin-400-normal.woff2',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
+let swOK = false, dlBusy = false;
+function offlineHtml() {
+  if (!swOK) return '';
+  const done = store.get(OFF_KEY, null);
+  return '<div class="offline"><button id="dlAll" class="dl" type="button">' + (done ? 'Sedia luar talian ✓' : 'Muat turun semua (' + OFF_SIZE + ')') +
+    '</button><p class="sub" id="dlMsg">' + (done ? 'Semua 604 muka surat disimpan dalam peranti ini. Ketik untuk muat turun semula.' : 'Simpan semua 604 muka surat supaya boleh dibaca tanpa internet.') + '</p></div>';
+}
+function checkOffline() {
+  if (!swOK || dlBusy || !store.get(OFF_KEY, null)) return;
+  caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.match(f)))).then(rs => {
+    if (rs.every(Boolean)) return;
+    store.set(OFF_KEY, null);
+    const b = $('dlAll'), m = $('dlMsg');
+    if (b) b.textContent = 'Muat turun semua (' + OFF_SIZE + ')';
+    if (m) m.textContent = 'Sebahagian simpanan telah dibuang oleh peranti. Ketik untuk muat turun semula.';
+  }).catch(() => {});
+}
+async function downloadAll() {
+  const b = $('dlAll'), m = $('dlMsg'); if (!b || dlBusy) return;
+  dlBusy = true; b.disabled = true;
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    const c = await caches.open(CACHE);
+    for (let i = 0; i < FILES.length; i++) {
+      const r = await fetch(FILES[i], { cache: 'reload' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      await c.put(FILES[i], r);
+      b.textContent = 'Memuat turun… ' + Math.round((i + 1) * 100 / FILES.length) + '%';
+    }
+    store.set(OFF_KEY, { t: Date.now(), v: CACHE });
+    b.textContent = 'Sedia luar talian ✓';
+    m.textContent = 'Semua 604 muka surat disimpan dalam peranti ini.';
+  } catch (e) {
+    b.textContent = 'Muat turun semua (' + OFF_SIZE + ')';
+    m.textContent = 'Muat turun terhenti (' + e.message + '). Cuba lagi bila ada internet.';
+  }
+  dlBusy = false; b.disabled = false;
 }
 
 // ---------- search ----------
@@ -238,6 +280,7 @@ $('listBtn').addEventListener('click', showBookmarks);
 $('menuBtn').addEventListener('click', showSurahs);
 $('closePanel').addEventListener('click', closePanel);
 $('panelBody').addEventListener('click', e => {
+  if (e.target.closest('#dlAll')) { downloadAll(); return; }
   const d = e.target.closest('.del');
   if (d) { const list = bms(); list.splice(+d.dataset.i, 1); store.set(BM_KEY, list); showBookmarks(); updateMarkBtn(); return; }
   const b = e.target.closest('button.go'); if (b) go(+b.dataset.p, b.dataset.k);
@@ -291,5 +334,5 @@ function start() {
   }).catch(e => fail('Data tidak dapat dimuatkan (' + e.message + ').', start));
 }
 start();
-try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => { swOK = 'caches' in window; }).catch(() => {}); } catch (e) {}
 }

@@ -26,11 +26,12 @@ main{max-width:880px;margin:0 auto;padding:12px clamp(4px,2vw,12px) 24px}
 .ln>*{flex:none}
 .ln{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:flex-start;padding:2px 0 4px;border-bottom:1px dotted var(--line)}
 .row:last-child{border-bottom:0}
-.ln.short{justify-content:center;column-gap:calc(var(--fs)*.3)}
+.ln.short{justify-content:center}
+.ln>*{text-align:center}
 .wrap .ln{flex-wrap:wrap;justify-content:center;row-gap:4px}
-.w{display:inline-grid;justify-items:center;padding:0 calc(var(--fs)*.04);border-radius:6px}
+.w{display:inline-grid;grid-template-columns:minmax(0,1fr);justify-items:center;padding:0 calc(var(--fs)*.04);border-radius:6px}
 .w .a{font-size:var(--fs);line-height:1.7;white-space:nowrap;justify-self:center}
-.w .m{font-family:"Roboto Condensed Local","Roboto Condensed","Arial Narrow",sans-serif;font-size:7px;line-height:1.25;font-weight:400;color:var(--soft);text-align:center;direction:ltr;white-space:nowrap;justify-self:center;padding-bottom:2px}
+.w .m{font-family:"Roboto Condensed Local","Roboto Condensed","Arial Narrow",sans-serif;font-size:7px;line-height:1.25;font-weight:400;color:var(--soft);text-align:center;direction:ltr;white-space:nowrap;justify-self:center;padding-bottom:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .w.hi{background:var(--hi)}
 .end{font-family:"KFGQPC Hafs",serif;border:0;background:transparent;color:var(--ink);font-size:var(--fs);line-height:1.7;padding:0 1px;border-radius:8px;flex:none}
 .end.hi{background:var(--hi)}
@@ -75,3 +76,8 @@ body.immersive main{padding:0 clamp(4px,2vw,12px);max-width:none}
 body.immersive .page{border:0;box-shadow:none;border-radius:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom));max-width:880px;margin:0 auto}
 body.immersive .pagehead,body.immersive .pagefoot{border:0}
 body.immersive .ln,body.immersive .bism{border-bottom:0}
+
+.offline{padding:12px 14px;border-bottom:1px solid var(--line)}
+.dl{width:100%;min-height:44px;border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+.dl:disabled{opacity:.7}
+.offline .sub{margin:6px 0 0;font-size:13px}
