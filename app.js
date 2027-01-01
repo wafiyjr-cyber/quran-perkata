@@ -114,6 +114,7 @@ function fit(t) {
     d.l.classList.toggle('short', short);
   }
   t.classList.toggle('wrap', over);
+  if (/dbg/.test(location.search)) { const d0 = data[0]; $('pinfo').textContent = 'AV' + AV + ' fs' + fs.toFixed(1) + ' ' + d0.items.filter(i => !i.x).map(i => i.t.toFixed(2) + '/' + i.el.style.width + '/' + i.m.style.fontSize + '/' + i.m.getBoundingClientRect().width.toFixed(0)).join(' '); }
 }
 // Re-fit every page on screen, keeping the page at the top of the view where it was.
 function fitAll() {
