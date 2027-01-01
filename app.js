@@ -48,7 +48,7 @@ function pageEl(p, rows) {
   const c0 = chapter(ss[0]);
   const el = document.createElement('article');
   el.className = 'page'; el.dataset.p = p;
-  el.innerHTML = '<div class="pagehead"><span>Juz\' ' + meta.page_juz[p] + '</span><span>' + esc(ss.map(s => chapter(s).name).join(' · ')) + ' <span class="har">' + esc(c0.ar) + '</span></span></div>' +
+  el.innerHTML = '<div class="pagehead"><span class="hj">Juz\' ' + meta.page_juz[p] + '</span><span class="ptop">' + p + '</span><span class="hs">' + esc(ss.map(s => chapter(s).name).join(' · ')) + ' <span class="har">' + esc(c0.ar) + '</span></span></div>' +
     '<div class="text' + (p <= 2 ? ' opening' : '') + '" dir="rtl" lang="ar">' + html + '</div><div class="pagefoot"><span class="pno">' + p + '</span></div>';
   return el;
 }
@@ -66,7 +66,7 @@ function setCur(p) {
 
 // Keep every mushaf line on one row, and every Malay meaning on one line under its word.
 // One Arabic size per page, set by the Arabic alone. Each word gets an equal share of the spare width, and its Malay shrinks (to a floor) to fit that share.
-const MAXFS = 34, MINFS = 14, PAD = .04, MINM = 4.5;
+const MAXFS = 34, MINFS = 10, PAD = .04, MINM = 4.5;
 const baseM = fs => Math.min(11, Math.max(7, fs * .36));
 function fit(t) {
   if (!t || !t.isConnected) return;
@@ -93,27 +93,45 @@ function fit(t) {
   // Arabic alone sets the size and the spacing; the Malay fits inside each word's share of the line.
   const nat = (it, fs) => it.x ? it.per * fs + it.fixed : it.a * fs + 2 * PAD * fs;
   const lineW = (d, fs) => d.items.reduce((s, it) => s + nat(it, fs), 0);
+  const target = AV * .985;   // a little slack for rounding in real text layout
   let fs = MAXFS;
   for (let i = 0; i < 10; i++) {
     let need = 0; for (const d of data) need = Math.max(need, lineW(d, fs));
-    if (need <= AV + .5) break;
-    fs = Math.max(MINFS, fs * AV / need);
+    if (need <= target) break;
+    fs = Math.max(MINFS, fs * target / need);
   }
-  t.style.setProperty('--fs', fs + 'px');
-  const bm = baseM(fs), opening = t.classList.contains('opening'); let over = false;
-  for (const d of data) {
-    const n = lineW(d, fs), short = n < AV * .72 || opening;
-    if (n > AV + .5) over = true;
-    const extra = short ? fs * .3 : Math.max(0, (AV - n) / d.items.length);
-    for (const it of d.items) {
-      const w = nat(it, fs) + extra;
-      it.el.style.width = w + 'px';
-      if (it.x) continue;
-      it.m.style.fontSize = Math.max(MINM, Math.min(bm, (w - 2 * PAD * fs - 1.5) / it.t)) + 'px';
+  const bm = () => baseM(fs), opening = t.classList.contains('opening');
+  const layout = () => {
+    t.style.setProperty('--fs', fs + 'px');
+    for (const d of data) {
+      const n = lineW(d, fs), short = n < AV * .72 || opening;
+      const spare = Math.max(0, (target - n) / d.items.length);
+      const extra = short ? Math.min(fs * .3, spare) : spare;
+      for (const it of d.items) {
+        const w = nat(it, fs) + extra;
+        it.el.style.width = w + 'px';
+        if (it.x) continue;
+        it.m.style.fontSize = Math.max(MINM, Math.min(bm(), (w - 2 * PAD * fs - 1.5) / it.t)) + 'px';
+      }
+      d.l.classList.toggle('short', short);
     }
-    d.l.classList.toggle('short', short);
+  };
+  // Lay out, then check what the browser really drew. If any line is wider than the page
+  // (a font that measures differently, rounding), shrink the Arabic and lay out again.
+  for (let i = 0; i < 4; i++) {
+    layout();
+    let worst = 0;
+    for (const d of data) worst = Math.max(worst, d.l.scrollWidth);
+    if (worst <= AV + .5 || fs <= MINFS) break;
+    fs = Math.max(MINFS, fs * (AV / worst) * .99);
   }
-  t.classList.toggle('wrap', over);
+  // Text does not scale exactly with font size, so shrink any meaning that still spills over.
+  for (let pass = 0; pass < 2; pass++) {
+    const fix = [];
+    for (const d of data) for (const it of d.items) if (!it.x && it.m.scrollWidth > it.m.clientWidth + .5) fix.push([it.m, it.m.clientWidth / it.m.scrollWidth]);
+    if (!fix.length) break;
+    for (const [m, r] of fix) { const f = parseFloat(m.style.fontSize); if (f > MINM) m.style.fontSize = Math.max(MINM, f * r * .97) + 'px'; }
+  }
 }
 // Re-fit every page on screen, keeping the page at the top of the view where it was.
 function fitAll() {
@@ -130,10 +148,12 @@ addEventListener('resize', refit);
 try { if (document.fonts) { document.fonts.ready.then(refit); document.fonts.addEventListener('loadingdone', refit); document.fonts.load('34px "KFGQPC Hafs"').then(refit, () => {}); } } catch (e) {}
 
 const S_KEY = 'qpk-settings-v1';
-const settings = Object.assign({ mode: 'page', layout: 'full' }, store.get(S_KEY, {}));
+const settings = Object.assign({ mode: 'page', layout: 'full', pno: 'bottom' }, store.get(S_KEY, {}));
 function applyBody() {
   document.body.classList.toggle('cont', settings.mode === 'cont');
   document.body.classList.toggle('margin', settings.layout === 'margin');
+  document.body.classList.toggle('pno-top', settings.pno === 'top');
+  document.body.classList.toggle('pno-both', settings.pno === 'both');
 }
 applyBody();
 let token = 0, first = 0, last = 0, busy = false;
@@ -267,14 +287,15 @@ function showSettings() {
   openPanel('Tetapan', '<div class="opts"><h3>Cara membaca</h3>' + seg('mode', [['page', 'Muka surat'], ['cont', 'Bersambung']]) +
     '<p class="sub">Muka surat: satu muka surat, leret untuk tukar. Bersambung: tatal ke bawah terus dari satu muka surat ke muka surat seterusnya.</p>' +
     '<h3>Paparan</h3>' + seg('layout', [['full', 'Penuh'], ['margin', 'Bermargin']]) +
-    '<p class="sub">Bermargin: ruang kosong di kiri dan kanan muka surat, sesuai untuk iPad atau skrin melintang.</p></div>' + offlineHtml());
+    '<p class="sub">Bermargin: muka surat di tengah dengan ruang kosong di kiri dan kanan.</p>' +
+    '<h3>Nombor muka surat</h3>' + seg('pno', [['bottom', 'Bawah'], ['top', 'Atas'], ['both', 'Atas & bawah']]) + '</div>' + offlineHtml());
   checkOffline();
 }
 function setOption(k, v) {
   if (settings[k] === v) return;
   settings[k] = v; store.set(S_KEY, settings); applyBody();
   $('panelBody').querySelectorAll('[data-set="' + k + '"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
-  if (k === 'mode') show(cur); else refit();
+  if (k === 'mode') show(cur); else if (k === 'layout') refit();
 }
 function showSurahs() {
   openPanel('Surah', offlineHtml() + '<ul>' + meta.chapters.map(c => '<li><button class="go" data-p="' + c.page + '" data-k="' + c.id + ':1"><span>' + c.id + '. ' + esc(c.name) + ' <span class="sub">' + esc(c.ms) + '</span></span><span class="ar">' + esc(c.ar) + '</span></button></li>').join('') + '</ul>');
@@ -283,7 +304,7 @@ function showSurahs() {
 
 // ---------- offline: save every page on this device ----------
 const CACHE = 'qpk-v1', OFF_KEY = 'qpk-offline-v1', OFF_SIZE = '4.8 MB';
-const FILES = ['./', 'index.html', 'style.css?v=8', 'app.js?v=8', 'manifest.webmanifest', 'data/meta.json',
+const FILES = ['./', 'index.html', 'style.css?v=9', 'app.js?v=9', 'manifest.webmanifest', 'data/meta.json',
   ...Array.from({ length: 30 }, (_, i) => 'data/juz' + String(i + 1).padStart(2, '0') + '.json'),
   'fonts/UthmanicHafs-v-3.0.ttf', 'fonts/roboto-condensed-latin-400-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
