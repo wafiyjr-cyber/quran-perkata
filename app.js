@@ -31,7 +31,7 @@ function wordHtml(w, marked) {
 }
 const arNum = n => String(n).replace(/[0-9]/g, d => String.fromCharCode(0x660 + +d));
 
-function render(p, rows) {
+function pageEl(p, rows) {
   const marked = new Set(store.get(BM_KEY, []).filter(b => b.k).map(b => b.k));
   let html = '';
   for (const r of rows) {
@@ -44,24 +44,32 @@ function render(p, rows) {
       html += '<div class="row ln" data-l="' + r.n + '">' + r.w.map(w => wordHtml(w, marked)).join('') + '</div>';
     }
   }
-  $('text').innerHTML = html;
-  $('text').classList.toggle('opening', p <= 2);
   const ss = [...new Set(rows.flatMap(r => r.w ? r.w.map(w => sOf(w[2])) : []))];
   const c0 = chapter(ss[0]);
-  $('hSurah').innerHTML = esc(ss.map(s => chapter(s).name).join(' · ')) + ' <span class="har">' + esc(c0.ar) + '</span>';
-  $('hJuz').textContent = "Juz' " + meta.page_juz[p];
-  $('pno').textContent = p;
+  const el = document.createElement('article');
+  el.className = 'page'; el.dataset.p = p;
+  el.innerHTML = '<div class="pagehead"><span>Juz\' ' + meta.page_juz[p] + '</span><span>' + esc(ss.map(s => chapter(s).name).join(' · ')) + ' <span class="har">' + esc(c0.ar) + '</span></span></div>' +
+    '<div class="text' + (p <= 2 ? ' opening' : '') + '" dir="rtl" lang="ar">' + html + '</div><div class="pagefoot"><span class="pno">' + p + '</span></div>';
+  return el;
+}
+async function buildPage(p) { const f = await loadFile(meta.page_file[p]); return pageEl(p, f[p] || []); }
+const textOf = el => el.querySelector('.text');
+function setCur(p) {
+  cur = p;
   $('pinfo').textContent = 'Muka surat ' + p + ' / 604';
   $('prev').disabled = p <= 1; $('next').disabled = p >= 604;
   updateMarkBtn();
+  store.set(LAST_KEY, { p, t: Date.now() });
+  const h = '#muka-' + p;
+  try { if (location.hash !== h) history.replaceState(null, '', h); } catch (e) {}
 }
 
 // Keep every mushaf line on one row, and every Malay meaning on one line under its word.
 // One Arabic size per page, set by the Arabic alone. Each word gets an equal share of the spare width, and its Malay shrinks (to a floor) to fit that share.
 const MAXFS = 34, MINFS = 14, PAD = .04, MINM = 4.5;
 const baseM = fs => Math.min(11, Math.max(7, fs * .36));
-function fit() {
-  const t = $('text'); if (!t || $('page').hidden) return;
+function fit(t) {
+  if (!t || !t.isConnected) return;
   const AV = t.clientWidth; if (!AV) return;
   const lines = [...t.querySelectorAll('.ln')];
   t.classList.remove('wrap');
@@ -106,30 +114,105 @@ function fit() {
   }
   t.classList.toggle('wrap', over);
 }
+// Re-fit every page on screen, keeping the page at the top of the view where it was.
+function fitAll() {
+  const pages = [...$('pages').children]; if (!pages.length) return;
+  const top = $('bar').getBoundingClientRect().bottom;
+  const anchor = pages.find(el => el.getBoundingClientRect().bottom > top) || pages[0];
+  const y0 = anchor.getBoundingClientRect().top;
+  pages.forEach(el => fit(textOf(el)));
+  if (settings.mode === 'cont') window.scrollBy(0, anchor.getBoundingClientRect().top - y0);
+}
 let fitTimer = null;
-function refit() { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 60); }
+function refit() { clearTimeout(fitTimer); fitTimer = setTimeout(fitAll, 60); }
 addEventListener('resize', refit);
-try { document.fonts && document.fonts.ready.then(refit); } catch (e) {}
+try { if (document.fonts) { document.fonts.ready.then(refit); document.fonts.addEventListener('loadingdone', refit); document.fonts.load('34px "KFGQPC Hafs"').then(refit, () => {}); } } catch (e) {}
 
-async function show(p, key) {
-  p = Math.max(1, Math.min(604, p | 0)); cur = p; hiKey = key || null;
+const S_KEY = 'qpk-settings-v1';
+const settings = Object.assign({ mode: 'page', layout: 'full' }, store.get(S_KEY, {}));
+function applyBody() {
+  document.body.classList.toggle('cont', settings.mode === 'cont');
+  document.body.classList.toggle('margin', settings.layout === 'margin');
+}
+applyBody();
+let token = 0, first = 0, last = 0, busy = false;
+function show(p, key) { return settings.mode === 'cont' ? showCont(p, key) : showPage(p, key); }
+function highlight(key, scroll) {
+  hiKey = key || null;
+  document.querySelectorAll('.hi').forEach(e => e.classList.remove('hi'));
+  if (!hiKey) return false;
+  const els = $('pages').querySelectorAll('[data-k="' + hiKey + '"]');
+  els.forEach(e => e.classList.add('hi'));
+  if (els[0] && scroll) els[0].scrollIntoView({ block: 'center' });
+  return !!els[0];
+}
+async function showPage(p, key) {
+  p = Math.max(1, Math.min(604, p | 0)); const tok = ++token; cur = p;
   $('loading').hidden = false;
   try {
-    const f = await loadFile(meta.page_file[p]);
-    if (cur !== p) return;
-    render(p, f[p] || []);
-    $('page').hidden = false; $('loading').hidden = true;
-    fit();
-    store.set(LAST_KEY, { p, t: Date.now() });
-    const h = '#muka-' + p;
-    try { if (location.hash !== h) history.replaceState(null, '', h); } catch (e) {}
-    if (hiKey) {
-      const els = $('text').querySelectorAll('[data-k="' + hiKey + '"]');
-      els.forEach(e => e.classList.add('hi'));
-      if (els[0]) els[0].scrollIntoView({ block: 'center' });
-    } else window.scrollTo(0, 0);
+    const el = await buildPage(p);
+    if (tok !== token) return;
+    $('pages').replaceChildren(el); first = last = p;
+    $('loading').hidden = true;
+    fit(textOf(el)); setCur(p);
+    if (!highlight(key, true)) window.scrollTo(0, 0);
   } catch (e) { delete files[meta.page_file[p]]; fail('Muka surat ' + p + ' tidak dapat dimuatkan.', () => show(p, key)); }
 }
+// Continuous reading: a window of pages around the reader, added and removed as they scroll.
+async function showCont(p, key) {
+  p = Math.max(1, Math.min(604, p | 0)); const tok = ++token; cur = p; busy = true;
+  $('loading').hidden = false;
+  try {
+    const el = await buildPage(p);
+    if (tok !== token) return;
+    $('pages').replaceChildren(el); first = last = p;
+    $('loading').hidden = true;
+    fit(textOf(el)); setCur(p);
+    if (!highlight(key, true)) window.scrollTo(0, el.getBoundingClientRect().top + scrollY - $('bar').getBoundingClientRect().bottom);
+    if (p > 1) await addAbove(tok);
+    while (tok === token && last < 604 && document.documentElement.scrollHeight - (scrollY + innerHeight) < 2 * innerHeight) await addBelow(tok);
+  } catch (e) { delete files[meta.page_file[p]]; fail('Muka surat ' + p + ' tidak dapat dimuatkan.', () => show(p, key)); }
+  if (tok === token) busy = false;
+}
+async function addBelow(tok) {
+  const el = await buildPage(last + 1); if (tok !== token) return;
+  $('pages').append(el); fit(textOf(el)); last++;
+}
+async function addAbove(tok) {
+  const el = await buildPage(first - 1); if (tok !== token) return;
+  const box = $('pages'), old = box.firstElementChild, y0 = old.getBoundingClientRect().top;
+  box.prepend(el); fit(textOf(el)); first--;
+  window.scrollBy(0, old.getBoundingClientRect().top - y0);
+}
+function dropFar() {
+  const box = $('pages');
+  while (last - first > 8) {
+    if (cur - first > last - cur) {
+      const old = box.children[1], y0 = old.getBoundingClientRect().top;
+      box.firstElementChild.remove(); first++;
+      window.scrollBy(0, old.getBoundingClientRect().top - y0);
+    } else { box.lastElementChild.remove(); last--; }
+  }
+}
+let ticking = false;
+addEventListener('scroll', () => {
+  if (settings.mode !== 'cont' || ticking || !meta) return;
+  ticking = true;
+  requestAnimationFrame(async () => {
+    ticking = false;
+    const line = $('bar').getBoundingClientRect().bottom + innerHeight * .3;
+    for (const el of $('pages').children) { const r = el.getBoundingClientRect(); if (r.top <= line && r.bottom > line) { if (+el.dataset.p !== cur) setCur(+el.dataset.p); break; } }
+    if (busy) return;
+    const tok = token; busy = true;
+    try {
+      if (last < 604 && document.documentElement.scrollHeight - (scrollY + innerHeight) < 1.5 * innerHeight) await addBelow(tok);
+      else if (first > 1 && scrollY < innerHeight) await addAbove(tok);
+      if (tok === token) dropFar();
+    } catch (e) {}
+    if (tok === token) busy = false;
+  });
+}, { passive: true });
+
 function fail(msg, retry) {
   const el = $('loading'); el.hidden = false; el.textContent = msg + ' ';
   if (retry) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Cuba lagi'; b.addEventListener('click', retry); el.append(document.createElement('br'), b); }
@@ -166,7 +249,7 @@ function toggleAyah(k) {
   if (i >= 0) { list.splice(i, 1); toast('Tanda ayat ' + k + ' dibuang'); }
   else { list.unshift({ p: meta.verse_page[k], k, t: Date.now() }); toast('Ayat ' + k + ' ditanda'); }
   if (!store.set(BM_KEY, list)) toast('Pelayar ini tidak membenarkan simpanan');
-  $('text').querySelectorAll('.end[data-k="' + k + '"]').forEach(e => e.classList.toggle('bm', i < 0));
+  $('pages').querySelectorAll('.end[data-k="' + k + '"]').forEach(e => e.classList.toggle('bm', i < 0));
 }
 function openPanel(title, html) { $('panelTitle').textContent = title; $('panelBody').innerHTML = html; $('panel').hidden = false; $('closePanel').focus(); }
 function closePanel() { $('panel').hidden = true; }
@@ -177,6 +260,20 @@ function showBookmarks() {
   if (!list.length) h += '<p class="empty">Belum ada tanda. Ketik ☆ untuk menanda muka surat, atau ketik nombor ayat untuk menanda ayat.</p>';
   else h += '<ul>' + list.map((b, i) => '<li><button class="go" data-p="' + b.p + '"' + (b.k ? ' data-k="' + b.k + '"' : '') + '><span>' + esc(labelFor(b)) + '</span><span class="sub">' + new Date(b.t).toLocaleDateString('ms-MY') + '</span></button><button class="del" data-i="' + i + '" aria-label="Buang tanda">✕</button></li>').join('') + '</ul>';
   openPanel('Tanda', h);
+}
+function showSettings() {
+  const seg = (k, opts) => '<div class="seg" role="group">' + opts.map(([v, t]) => '<button type="button" data-set="' + k + '" data-v="' + v + '" aria-pressed="' + (settings[k] === v) + '">' + t + '</button>').join('') + '</div>';
+  openPanel('Tetapan', '<div class="opts"><h3>Cara membaca</h3>' + seg('mode', [['page', 'Muka surat'], ['cont', 'Bersambung']]) +
+    '<p class="sub">Muka surat: satu muka surat, leret untuk tukar. Bersambung: tatal ke bawah terus dari satu muka surat ke muka surat seterusnya.</p>' +
+    '<h3>Paparan</h3>' + seg('layout', [['full', 'Penuh'], ['margin', 'Bermargin']]) +
+    '<p class="sub">Bermargin: ruang kosong di kiri dan kanan muka surat, sesuai untuk iPad atau skrin melintang.</p></div>' + offlineHtml());
+  checkOffline();
+}
+function setOption(k, v) {
+  if (settings[k] === v) return;
+  settings[k] = v; store.set(S_KEY, settings); applyBody();
+  $('panelBody').querySelectorAll('[data-set="' + k + '"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+  if (k === 'mode') show(cur); else refit();
 }
 function showSurahs() {
   openPanel('Surah', offlineHtml() + '<ul>' + meta.chapters.map(c => '<li><button class="go" data-p="' + c.page + '" data-k="' + c.id + ':1"><span>' + c.id + '. ' + esc(c.name) + ' <span class="sub">' + esc(c.ms) + '</span></span><span class="ar">' + esc(c.ar) + '</span></button></li>').join('') + '</ul>');
@@ -278,9 +375,12 @@ $('prev').addEventListener('click', () => show(cur - 1));
 $('markBtn').addEventListener('click', togglePage);
 $('listBtn').addEventListener('click', showBookmarks);
 $('menuBtn').addEventListener('click', showSurahs);
+$('setBtn').addEventListener('click', showSettings);
 $('closePanel').addEventListener('click', closePanel);
 $('panelBody').addEventListener('click', e => {
   if (e.target.closest('#dlAll')) { downloadAll(); return; }
+  const st = e.target.closest('[data-set]');
+  if (st) { setOption(st.dataset.set, st.dataset.v); return; }
   const d = e.target.closest('.del');
   if (d) { const list = bms(); list.splice(+d.dataset.i, 1); store.set(BM_KEY, list); showBookmarks(); updateMarkBtn(); return; }
   const b = e.target.closest('button.go'); if (b) go(+b.dataset.p, b.dataset.k);
@@ -288,14 +388,14 @@ $('panelBody').addEventListener('click', e => {
 // Tap the page: full-screen reading view (page only). Tap again: controls back.
 // Long-press a word: its full Malay meaning. Tap an ayah number (controls showing): bookmark it.
 let pressTimer = null, pressed = false, px = 0, py = 0;
-$('text').addEventListener('pointerdown', e => {
+$('pages').addEventListener('pointerdown', e => {
   const w = e.target.closest('.w'); pressed = false; px = e.clientX; py = e.clientY;
   clearTimeout(pressTimer);
   if (w && w.querySelector('.m')) pressTimer = setTimeout(() => { pressed = true; toast(w.dataset.f || w.querySelector('.m').textContent); }, 450);
 });
-$('text').addEventListener('pointermove', e => { if (Math.abs(e.clientX - px) + Math.abs(e.clientY - py) > 10) clearTimeout(pressTimer); });
-for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('text').addEventListener(ev, () => clearTimeout(pressTimer));
-$('text').addEventListener('contextmenu', e => e.preventDefault());
+$('pages').addEventListener('pointermove', e => { if (Math.abs(e.clientX - px) + Math.abs(e.clientY - py) > 10) clearTimeout(pressTimer); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('pages').addEventListener(ev, () => clearTimeout(pressTimer));
+$('pages').addEventListener('contextmenu', e => e.preventDefault());
 function setImmersive(on) {
   document.body.classList.toggle('immersive', on);
   try {
@@ -306,8 +406,9 @@ function setImmersive(on) {
   refit();
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('immersive')) { document.body.classList.remove('immersive'); refit(); } });
-$('page').addEventListener('click', e => {
+$('pages').addEventListener('click', e => {
   if (pressed) { pressed = false; return; }
+  if (!e.target.closest('.page')) return;
   const imm = document.body.classList.contains('immersive');
   const b = e.target.closest('.end');
   if (b && !imm) { toggleAyah(b.dataset.k); return; }
@@ -321,7 +422,7 @@ document.addEventListener('keydown', e => {
 });
 let tx = null, ty = null;
 $('main').addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
-$('main').addEventListener('touchend', e => { if (tx == null || !meta) return; const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; tx = ty = null; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) show(cur + (dx > 0 ? 1 : -1)); }, { passive: true });
+$('main').addEventListener('touchend', e => { if (tx == null || !meta || settings.mode === 'cont') return; const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; tx = ty = null; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) show(cur + (dx > 0 ? 1 : -1)); }, { passive: true });
 function fromHash() { const m = location.hash.match(/^#muka-(\d{1,3})$/); return m ? +m[1] : null; }
 addEventListener('hashchange', () => { const p = fromHash(); if (p && p !== cur) show(p); });
 

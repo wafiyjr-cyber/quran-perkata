@@ -73,7 +73,7 @@ main{max-width:880px;margin:0 auto;padding:12px clamp(4px,2vw,12px) 24px}
 .page{cursor:pointer;-webkit-tap-highlight-color:transparent}
 body.immersive .bar,body.immersive .results,body.immersive .turn,body.immersive .about,body.immersive .panel{display:none!important}
 body.immersive main{padding:0 clamp(4px,2vw,12px);max-width:none}
-body.immersive .page{border:0;box-shadow:none;border-radius:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom));max-width:880px;margin:0 auto}
+body.immersive .page{border:0;box-shadow:none;border-radius:0;display:flex;flex-direction:column;justify-content:space-between;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom));max-width:880px;margin:0 auto}
 body.immersive .pagehead,body.immersive .pagefoot{border:0}
 body.immersive .ln,body.immersive .bism{border-bottom:0}
 
@@ -81,3 +81,22 @@ body.immersive .ln,body.immersive .bism{border-bottom:0}
 .dl{width:100%;min-height:44px;border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
 .dl:disabled{opacity:.7}
 .offline .sub{margin:6px 0 0;font-size:13px}
+
+body.immersive:not(.cont) .page{min-height:100vh;min-height:100svh}
+/* continuous reading: pages one after another with a rule between them */
+body.cont .page{border-radius:0;border-width:0 0 2px;border-color:var(--ink);box-shadow:none}
+body.cont .pages{border-top:1px solid var(--line)}
+body.cont .turn{display:none}
+body.immersive.cont .page{border-bottom:2px solid var(--ink)}
+/* margin view: empty space left and right of the page */
+body.margin main{max-width:760px}
+body.margin .page{padding-left:clamp(12px,9vw,110px);padding-right:clamp(12px,9vw,110px)}
+body.margin.immersive .page{max-width:760px}
+.opts{padding:12px 14px;border-bottom:1px solid var(--line)}
+.opts h3{font-size:14px;font-weight:600;margin:10px 0 6px}
+.opts h3:first-child{margin-top:0}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:transparent;font:inherit;cursor:pointer}
+.seg button+button{border-inline-start:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper);font-weight:600}
+.opts .sub{margin:6px 0 0;font-size:13px}
