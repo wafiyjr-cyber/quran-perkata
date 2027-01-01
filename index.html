@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>Al-Quran perkata</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Quran Perkata">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<meta name="claude:search" content="A free Quran reader in Rasm Uthmani with a short Malay meaning under every Arabic word, laid out in the 604 pages of the Madinah mushaf with the page number on each page. Readers turn pages, bookmark a page or an ayah, and search by page number or by surah and ayah. Minimal white pages with large Arabic script, like a printed mushaf with word-by-word translation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <button id="menuBtn" class="icon" aria-label="Senarai surah" title="Senarai surah">☰</button>
+  <form id="find" class="find" role="search">
+    <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Muka surat (45) atau surah:ayat (2:255)" aria-label="Cari muka surat atau ayat">
+  </form>
+  <button id="markBtn" class="icon" aria-label="Tanda muka surat ini" title="Tanda muka surat ini">☆</button>
+  <button id="listBtn" class="icon" aria-label="Senarai tanda" title="Senarai tanda">≡</button>
+</header>
+<div id="results" class="results" hidden></div>
+
+<main id="main">
+  <p id="loading" class="loading">Memuatkan muka surat…</p>
+  <article id="page" class="page" hidden>
+    <div class="pagehead"><span id="hJuz"></span><span id="hSurah"></span></div>
+    <div id="text" class="text" dir="rtl" lang="ar"></div>
+    <div class="pagefoot"><span id="pno" class="pno"></span></div>
+  </article>
+  <nav class="turn" aria-label="Tukar muka surat">
+    <button id="next" aria-label="Muka surat seterusnya">‹ Seterusnya</button>
+    <span id="pinfo" class="pinfo"></span>
+    <button id="prev" aria-label="Muka surat sebelumnya">Sebelumnya ›</button>
+  </nav>
+</main>
+
+<aside id="panel" class="panel" hidden>
+  <div class="panelhead"><h2 id="panelTitle"></h2><button id="closePanel" class="icon" aria-label="Tutup">✕</button></div>
+  <div id="panelBody"></div>
+</aside>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<footer class="about">
+  <details>
+    <summary>Tentang laman ini dan sumbernya</summary>
+    <p>Teks Arab Rasm Uthmani riwayat Hafs 'an 'Asim ialah teks rasmi Kompleks Percetakan Al-Quran Raja Fahd (KFGQPC, UthmanicHafs v3.0) bersama tanda waqaf, diambil tanpa diubah melalui pakej quran-text oleh quran-ws (<a href="https://github.com/quran-ws/quran-text" rel="noopener">github.com/quran-ws/quran-text</a>, CC BY 4.0). Teks ini disemak huruf demi huruf dengan teks Uthmani Tanzil (<a href="https://tanzil.net" rel="noopener">tanzil.net</a>, CC BY 3.0).</p><p>Susunan 604 muka surat dan 15 baris ikut mushaf Madinah 1405H seperti di <a href="https://quran.com" rel="noopener">Quran.com</a>, dan disemak dengan senarai muka surat Tanzil.</p>
+    <p>Makna perkata dalam bahasa Melayu disediakan oleh Claude (AI) berpandukan makna perkata bahasa Inggeris Quran.com dan terjemahan ayat bahasa Indonesia (Kementerian Agama RI, melalui Tanzil). Makna perkata bahasa Indonesia tidak dapat dicapai. Ia bukan terjemahan rasmi dan belum disemak oleh ulama. Untuk maksud penuh, rujuk terjemahan muktabar seperti Tafsir Pimpinan Ar-Rahman (Abdullah Basmeih) terbitan JAKIM.</p>
+    <p>Ketik muka surat untuk paparan penuh tanpa butang, dan ketik sekali lagi untuk kembali. Tekan lama pada kalimah untuk melihat makna penuhnya. Di iPhone, buka laman ini dalam Safari, tekan butang Kongsi dan pilih Tambah ke Skrin Utama supaya ia dibuka seperti app tanpa bar Safari.</p>
+    <p>Supaya setiap makna muat satu baris, sebahagian makna dipendekkan. Singkatan: yg = yang, dgn = dengan, drpd = daripada, kpd = kepada, mrk = mereka, org = orang, org2 = orang-orang, tlh = telah, dlm = dalam, pd = pada, utk = untuk, bhw = bahawa, &amp; = dan, tak = tidak, angka 2 = kata ganda (ayat2 = ayat-ayat).</p>
+    <p>Fon: KFGQPC HAFS Uthmanic Script v3.0 (Kompleks Raja Fahd) dan Roboto Condensed (SIL Open Font License). Nama surah bahasa Melayu dari pakej quran-meta. Tanda anda disimpan dalam pelayar ini sahaja.</p>
+  </details>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
