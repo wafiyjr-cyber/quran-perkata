@@ -90,7 +90,8 @@ body.cont .turn{display:none}
 body.immersive.cont .page{border-bottom:2px solid var(--ink)}
 /* margin view: empty space left and right of the page */
 body.margin main{max-width:760px}
-body.margin .page{padding-left:clamp(12px,9vw,110px);padding-right:clamp(12px,9vw,110px)}
+body.margin .page{padding-left:16px;padding-right:16px}
+@media (min-width:700px){body.margin .page{padding-left:clamp(40px,10vw,120px);padding-right:clamp(40px,10vw,120px)}}
 body.margin.immersive .page{max-width:760px}
 .opts{padding:12px 14px;border-bottom:1px solid var(--line)}
 .opts h3{font-size:14px;font-weight:600;margin:10px 0 6px}
