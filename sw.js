@@ -1,5 +1,5 @@
 const V = 'qpk-v1';
-const SHELL = ['./', 'index.html', 'style.css?v=12', 'app.js?v=12', 'manifest.webmanifest', 'data/meta.json',
+const SHELL = ['./', 'index.html', 'style.css?v=13', 'app.js?v=13', 'manifest.webmanifest', 'data/meta.json',
   'fonts/UthmanicHafs-v-3.0.ttf', 'fonts/roboto-condensed-latin-400-normal.woff2',
   'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {

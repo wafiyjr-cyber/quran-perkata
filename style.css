@@ -111,9 +111,27 @@ body.pno-top .pagefoot{display:none}
    text column about 61% of the width, both centred */
 body.margin main{max-width:none;padding-left:0;padding-right:0}
 body.margin .page,body.margin.immersive .page{width:auto;max-width:none;margin:0;background:transparent;border:0;border-radius:0;box-shadow:none;padding-left:0;padding-right:0;position:relative}
-body.margin .pagehead{border-bottom:0;font-size:11px;padding-left:10.5%;padding-right:10.5%}
+body.margin .pagehead{border-bottom:0;font-size:11px;padding-left:var(--hside,10.5%);padding-right:var(--hside,10.5%)}
 body.margin .pagehead .har{font-size:13px}
-body.margin .text{margin-left:19.5%;margin-right:19.5%}
+body.margin .text{margin-left:var(--side,19.5%);margin-right:var(--side,19.5%)}
 body.margin .pagefoot{border-top:0;font-size:12px}
 body.margin .ln,body.margin .bism{border-bottom-color:transparent}
 body.margin.cont .page{border-bottom:2px solid var(--ink);margin-bottom:0}
+
+/* more reading options */
+body.no-ms .w .m{display:none}
+body.no-rules .ln,body.no-rules .bism{border-bottom-color:transparent}
+.pagehead .pnl,.pagehead .pnr{display:none;font-weight:600;color:var(--ink);font-size:15px}
+.pagehead .pnl{margin-inline-end:8px}
+.pagehead .pnr{margin-inline-start:8px}
+body.pnopos-left.pno-top .pagehead .pnl,body.pnopos-left.pno-both .pagehead .pnl,
+body.pnopos-right.pno-top .pagehead .pnr,body.pnopos-right.pno-both .pagehead .pnr{display:inline}
+body.pnopos-left .pagehead .ptop,body.pnopos-right .pagehead .ptop{visibility:hidden!important}
+body.pnopos-left .pagefoot{text-align:left;padding-left:var(--hside,2%)}
+body.pnopos-right .pagefoot{text-align:right;padding-right:var(--hside,2%)}
+body.margin .pagehead .pnl,body.margin .pagehead .pnr{font-size:12px}
+.stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stepper button{min-width:56px;min-height:44px;border:0;background:transparent;font:inherit;font-size:22px;cursor:pointer}
+.stepper span{flex:1;text-align:center;font-weight:600;border-inline:1px solid var(--line);min-height:44px;line-height:44px}
+.opts .seg+.seg{margin-top:6px}
+.reset{margin-top:14px;width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:transparent;font:inherit;cursor:pointer}

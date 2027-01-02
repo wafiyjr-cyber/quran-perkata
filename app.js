@@ -22,12 +22,31 @@ function wordHtml(w, marked) {
   // w = [arabic, malay (short), verseKey, prefix mark or '', ayah number or 0, full malay if shortened]
   let h = '';
   if (w[3]) h += '<span class="div" aria-hidden="true">' + esc(w[3]) + '</span>';
-  h += '<span class="w" data-k="' + w[2] + '"' + (w[5] ? ' data-f="' + esc(w[5]) + '"' : '') + '><span class="a">' + esc(w[0]) + '</span><span class="m">' + esc(w[1]) + '</span></span>';
+  h += '<span class="w" data-k="' + w[2] + '" data-f="' + esc(w[5] || w[1]) + '"><span class="a">' + esc(w[0]) + '</span><span class="m">' + esc(meaning(w[1], w[5])) + '</span></span>';
   if (w[4]) {
     h += '<button class="end' + (marked.has(w[2]) ? ' bm' : '') + '" data-k="' + w[2] + '" title="Ayat ' + w[2] + ': ketik untuk tanda" aria-label="Ayat ' + w[2] + ', ketik untuk tanda">\u06DD' + arNum(w[4]) + '</button>';
     if (meta.sajdah.includes(w[2])) h += '<span class="sajdah">Sajdah</span>';
   }
   return h;
+}
+// Malay wording: 'full' = the meaning as written, 'short' = the shortened meaning (default),
+// 'shorter' = the shortened meaning with Wafi's extra rules (numbers for doubled words, common
+// abbreviations, everyday words). "Yang" with a capital (as in Yang Maha Pemurah) is left as it is.
+const SHORTER = [
+  [/\b([A-Za-z]+)-\1\b/g, '$12'], [/\bdan lain-lain\b/g, 'dll'], [/\blebih kurang\b/g, 'lbh krg'],
+  [/\bbagaimana\b/g, 'mcm mana'], [/\bmacam mana\b/g, 'mcm mana'], [/\bkenapa\b/g, 'knp'],
+  [/\bdengan\b/g, 'dgn'], [/\byang\b/g, 'yg'], [/\buntuk\b/g, 'utk'], [/\bkepada\b/g, 'kpd'], [/\bdaripada\b/g, 'drpd'],
+  [/\bdalam\b/g, 'dlm'], [/\bjangan\b/g, 'jgn'], [/\bjanganlah\b/g, 'jgnlah'], [/\bboleh\b/g, 'blh'], [/\bsahaja\b/g, 'je'],
+  [/\bsudah\b/g, 'dah'], [/\btelah\b/g, 'dah'], [/\btlh\b/g, 'dah'], [/\bhendak\b/g, 'nak'], [/\btidak\b/g, 'tak'],
+  [/\bcontoh\b/g, 'cth'], [/\bnombor\b/g, 'no'], [/\bmereka\b/g, 'mrk'], [/\borang2\b/g, 'org2'], [/\borang\b/g, 'org']
+];
+function meaning(short, full) {
+  const m = settings.wording;
+  if (m === 'full') return full || short;
+  if (m !== 'shorter') return short;
+  let t = short;
+  for (const [re, to] of SHORTER) t = t.replace(re, to);
+  return t;
 }
 const arNum = n => String(n).replace(/[0-9]/g, d => String.fromCharCode(0x660 + +d));
 
@@ -39,7 +58,7 @@ function pageEl(p, rows) {
       const c = chapter(r.h);
       html += '<div class="row surah"><div class="sn">' + esc(c.ar) + '</div><div class="sm">' + esc(c.name) + ' · ' + esc(c.ms) + ' · ' + c.verses + ' ayat</div></div>';
     } else if (r.b) {
-      html += '<div class="row ln bism">' + meta.bismillah.map(x => '<span class="w"><span class="a">' + esc(x[0]) + '</span><span class="m">' + esc(x[1]) + '</span></span>').join('') + '</div>';
+      html += '<div class="row ln bism">' + meta.bismillah.map(x => '<span class="w" data-f="' + esc(x[1]) + '"><span class="a">' + esc(x[0]) + '</span><span class="m">' + esc(meaning(x[1], null)) + '</span></span>').join('') + '</div>';
     } else {
       html += '<div class="row ln" data-l="' + r.n + '">' + r.w.map(w => wordHtml(w, marked)).join('') + '</div>';
     }
@@ -48,7 +67,7 @@ function pageEl(p, rows) {
   const c0 = chapter(ss[0]);
   const el = document.createElement('article');
   el.className = 'page'; el.dataset.p = p;
-  el.innerHTML = '<div class="pagehead"><span class="hj">Juz\' ' + meta.page_juz[p] + '</span><span class="ptop">' + p + '</span><span class="hs">' + esc(ss.map(s => chapter(s).name).join(' · ')) + ' <span class="har">' + esc(c0.ar) + '</span></span></div>' +
+  el.innerHTML = '<div class="pagehead"><span class="hj"><b class="pnl">' + p + '</b>Juz\' ' + meta.page_juz[p] + '</span><span class="ptop">' + p + '</span><span class="hs">' + esc(ss.map(s => chapter(s).name).join(' · ')) + ' <bdi class="har">' + esc(c0.ar) + '</bdi><b class="pnr">' + p + '</b></span></div>' +
     '<div class="text' + (p <= 2 ? ' opening' : '') + '" dir="rtl" lang="ar">' + html + '</div><div class="pagefoot"><span class="pno">' + p + '</span></div>';
   return el;
 }
@@ -66,7 +85,7 @@ function setCur(p) {
 
 // Keep every mushaf line on one row, and every Malay meaning on one line under its word.
 // One Arabic size per page, set by the Arabic alone. Each word gets an equal share of the spare width, and its Malay shrinks (to a floor) to fit that share.
-const MAXFS = 34, MINFS = 8, PAD = .04, MINM = 4.5;
+const MINFS = 8, PAD = .04, MINM = 4.5;
 const baseM = fs => Math.min(11, Math.max(7, fs * .36));
 // One size per screen: 8px on wide screens such as iPad landscape (Wafi's choice), smaller on narrow ones.
 const malaySize = av => Math.min(8, Math.max(MINM, av / 78));
@@ -75,6 +94,7 @@ function fit(t) {
   const AV = t.clientWidth; if (!AV) return;
   const lines = [...t.querySelectorAll('.ln')];
   t.classList.remove('wrap'); t.classList.add('measure');
+  const MAXFS = settings.arMax;
   t.style.setProperty('--fs', MAXFS + 'px');
   const data = lines.map(l => {
     const items = [];
@@ -128,7 +148,7 @@ function fit(t) {
   }
   // One Malay size for the whole screen (Wafi's choice): the same on every word and every page.
   // A meaning that doesn't fit its word ends in "…"; a long press shows it in full.
-  const ms = malaySize(AV) + 'px';
+  const ms = (settings.ms === 'auto' ? malaySize(AV) : settings.ms) + 'px';
   for (const d of data) for (const it of d.items) if (!it.x) it.m.style.fontSize = ms;
 }
 // Re-fit every page on screen, keeping the page at the top of the view where it was.
@@ -146,10 +166,20 @@ addEventListener('resize', refit);
 try { if (document.fonts) { document.fonts.ready.then(refit); document.fonts.addEventListener('loadingdone', refit); document.fonts.load('34px "KFGQPC Hafs"').then(refit, () => {}); } } catch (e) {}
 
 const S_KEY = 'qpk-settings-v1';
-const settings = Object.assign({ mode: 'page', layout: 'full', pno: 'bottom' }, store.get(S_KEY, {}));
+const DEFAULTS = { mode: 'page', tw: 100, pno: 'bottom', pnoPos: 'center', ms: 'auto', arMax: 34, wording: 'short', showMs: true, rules: true };
+const settings = Object.assign({}, DEFAULTS, store.get(S_KEY, {}));
+if (settings.layout === 'margin' && !store.get(S_KEY, {}).tw) settings.tw = 61;   // older "Bermargin" choice
+delete settings.layout;
+const STEPS = { ms: ['auto', 5, 6, 7, 8, 9, 10, 11, 12, 14], arMax: [24, 28, 30, 32, 34, 36, 38, 40, 44, 48], tw: [50, 55, 61, 65, 70, 75, 80, 85, 90, 95, 100] };
 function applyBody() {
   document.body.classList.toggle('cont', settings.mode === 'cont');
-  document.body.classList.toggle('margin', settings.layout === 'margin');
+  const b = document.body, side = (100 - settings.tw) / 2;
+  b.classList.toggle('margin', settings.tw < 100);
+  b.style.setProperty('--side', side + '%');
+  b.style.setProperty('--hside', Math.max(3, side * .54) + '%');
+  b.classList.toggle('no-ms', !settings.showMs);
+  b.classList.toggle('no-rules', !settings.rules);
+  ['left', 'center', 'right'].forEach(x => b.classList.toggle('pnopos-' + x, settings.pnoPos === x));
   document.body.classList.toggle('pno-top', settings.pno === 'top');
   document.body.classList.toggle('pno-both', settings.pno === 'both');
 }
@@ -281,19 +311,42 @@ function showBookmarks() {
   openPanel('Tanda', h);
 }
 function showSettings() {
-  const seg = (k, opts) => '<div class="seg" role="group">' + opts.map(([v, t]) => '<button type="button" data-set="' + k + '" data-v="' + v + '" aria-pressed="' + (settings[k] === v) + '">' + t + '</button>').join('') + '</div>';
-  openPanel('Tetapan', '<div class="opts"><h3>Cara membaca</h3>' + seg('mode', [['page', 'Muka surat'], ['cont', 'Bersambung']]) +
-    '<p class="sub">Muka surat: satu muka surat, leret untuk tukar. Bersambung: tatal ke bawah terus dari satu muka surat ke muka surat seterusnya.</p>' +
-    '<h3>Paparan</h3>' + seg('layout', [['full', 'Penuh'], ['margin', 'Bermargin']]) +
-    '<p class="sub">Bermargin: muka surat di tengah dengan ruang kosong di kiri dan kanan.</p>' +
-    '<h3>Nombor muka surat</h3>' + seg('pno', [['bottom', 'Bawah'], ['top', 'Atas'], ['both', 'Atas & bawah']]) + '</div>' + offlineHtml());
+  const seg = (k, opts) => '<div class="seg" role="group">' + opts.map(([v, t]) => '<button type="button" data-set="' + k + '" data-v="' + v + '" aria-pressed="' + (String(settings[k]) === String(v)) + '">' + t + '</button>').join('') + '</div>';
+  const step = (k, label) => '<div class="stepper"><button type="button" data-step="' + k + '" data-d="-1" aria-label="Kurang">−</button><span id="val-' + k + '">' + label() + '</span><button type="button" data-step="' + k + '" data-d="1" aria-label="Tambah">+</button></div>';
+  openPanel('Tetapan', '<div class="opts">' +
+    '<h3>Cara membaca</h3>' + seg('mode', [['page', 'Muka surat'], ['cont', 'Bersambung']]) +
+    '<h3>Lebar teks</h3>' + step('tw', twLabel) + '<p class="sub">Penuh, atau kecilkan untuk ruang kosong di kiri dan kanan (61% sama seperti contoh mushaf).</p>' +
+    '<h3>Saiz makna Melayu</h3>' + step('ms', msLabel) + '<p class="sub">Satu saiz untuk semua kalimah. Auto memilih saiz ikut lebar skrin.</p>' +
+    '<h3>Saiz maksimum tulisan Arab</h3>' + step('arMax', () => settings.arMax + 'px') + '<p class="sub">Tulisan Arab dikecilkan sendiri jika baris tidak muat.</p>' +
+    '<h3>Singkatan makna Melayu</h3>' + seg('wording', [['full', 'Penuh'], ['short', 'Ringkas'], ['shorter', 'Ringkas lagi']]) +
+    '<p class="sub">Ringkas lagi: kata ganda jadi angka 2, dgn, yg, utk, kpd, drpd, dlm, tak, dah, nak, je dan lain-lain. Tekan lama kalimah untuk makna penuh.</p>' +
+    '<h3>Tunjuk makna Melayu</h3>' + seg('showMs', [['true', 'Ya'], ['false', 'Tidak']]) +
+    '<h3>Garisan antara baris</h3>' + seg('rules', [['true', 'Ada'], ['false', 'Tiada']]) +
+    '<h3>Nombor muka surat</h3>' + seg('pno', [['bottom', 'Bawah'], ['top', 'Atas'], ['both', 'Atas & bawah']]) +
+    seg('pnoPos', [['left', 'Kiri'], ['center', 'Tengah'], ['right', 'Kanan']]) +
+    '<p><button type="button" class="reset" data-reset="1">Kembali ke tetapan asal</button></p></div>' + offlineHtml());
   checkOffline();
 }
+const twLabel = () => settings.tw >= 100 ? 'Penuh' : settings.tw + '%';
+const msLabel = () => settings.ms === 'auto' ? 'Auto' : settings.ms + 'px';
+function saveSettings(what) {
+  store.set(S_KEY, settings); applyBody();
+  if (what === 'render') show(cur); else refit();
+}
 function setOption(k, v) {
+  if (v === 'true') v = true; else if (v === 'false') v = false;
   if (settings[k] === v) return;
-  settings[k] = v; store.set(S_KEY, settings); applyBody();
-  $('panelBody').querySelectorAll('[data-set="' + k + '"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
-  if (k === 'mode') show(cur); else if (k === 'layout') refit();
+  settings[k] = v;
+  $('panelBody').querySelectorAll('[data-set="' + k + '"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(v)));
+  saveSettings(k === 'mode' || k === 'wording' ? 'render' : 'fit');
+}
+function stepOption(k, d) {
+  const list = STEPS[k], i = Math.max(0, list.indexOf(settings[k]));
+  const j = Math.max(0, Math.min(list.length - 1, i + d));
+  if (j === i && list.indexOf(settings[k]) >= 0) return;
+  settings[k] = list[j];
+  $('val-' + k).textContent = k === 'tw' ? twLabel() : k === 'ms' ? msLabel() : settings[k] + 'px';
+  saveSettings('fit');
 }
 function showSurahs() {
   openPanel('Surah', offlineHtml() + '<ul>' + meta.chapters.map(c => '<li><button class="go" data-p="' + c.page + '" data-k="' + c.id + ':1"><span>' + c.id + '. ' + esc(c.name) + ' <span class="sub">' + esc(c.ms) + '</span></span><span class="ar">' + esc(c.ar) + '</span></button></li>').join('') + '</ul>');
@@ -302,7 +355,7 @@ function showSurahs() {
 
 // ---------- offline: save every page on this device ----------
 const CACHE = 'qpk-v1', OFF_KEY = 'qpk-offline-v1', OFF_SIZE = '4.8 MB';
-const FILES = ['./', 'index.html', 'style.css?v=12', 'app.js?v=12', 'manifest.webmanifest', 'data/meta.json',
+const FILES = ['./', 'index.html', 'style.css?v=13', 'app.js?v=13', 'manifest.webmanifest', 'data/meta.json',
   ...Array.from({ length: 30 }, (_, i) => 'data/juz' + String(i + 1).padStart(2, '0') + '.json'),
   'fonts/UthmanicHafs-v-3.0.ttf', 'fonts/roboto-condensed-latin-400-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
@@ -401,6 +454,9 @@ $('panelBody').addEventListener('click', e => {
   if (e.target.closest('#dlAll')) { downloadAll(); return; }
   const st = e.target.closest('[data-set]');
   if (st) { setOption(st.dataset.set, st.dataset.v); return; }
+  const sp = e.target.closest('[data-step]');
+  if (sp) { stepOption(sp.dataset.step, +sp.dataset.d); return; }
+  if (e.target.closest('[data-reset]')) { Object.assign(settings, DEFAULTS); saveSettings('render'); showSettings(); return; }
   const d = e.target.closest('.del');
   if (d) { const list = bms(); list.splice(+d.dataset.i, 1); store.set(BM_KEY, list); showBookmarks(); updateMarkBtn(); return; }
   const b = e.target.closest('button.go'); if (b) go(+b.dataset.p, b.dataset.k);
